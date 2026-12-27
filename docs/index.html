@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Du Lịch 3 Miền — Interactive App Preview</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --card-border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --card: #1e293b;
+        --border: #334155;
+        --card-border: #334155;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+      }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-3 sm:p-5 select-none">
+  <!-- Top Simulator Toolbar -->
+  <div class="max-w-5xl mx-auto mb-4 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="inline-flex items-center justify-center w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+      <span class="text-xs font-semibold text-[var(--foreground)]">Mô phỏng trực tiếp: Du Lịch 3 Miền v2.0 (60fps • Không cần Emulator)</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="btnToggleFrame" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--foreground)] hover:opacity-90 transition">
+        Khung điện thoại: BẬT
+      </button>
+      <button id="btnResetDb" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+        Khôi phục dữ liệu mẫu
+      </button>
+    </div>
+  </div>
+
+  <!-- App Viewport Wrapper -->
+  <div id="viewportContainer" class="mx-auto max-w-[430px] rounded-[28px] border-2 border-[var(--border)] bg-[var(--background)] shadow-lg overflow-hidden transition-all duration-200">
+    <!-- App TopBar -->
+    <header id="appHeader" class="px-4 pt-4 pb-3 border-b border-[var(--card-border)] bg-[var(--card)] flex items-center justify-between gap-2">
+    </header>
+
+    <!-- Main Dynamic Content -->
+    <main id="appMain" class="p-4 space-y-4">
+    </main>
+  </div>
+
+  <!-- Toast / Snackbar -->
+  <div id="snackbar" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-teal-700 text-white text-xs font-semibold shadow-xl"></div>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-3 shadow-2xl">
+      <h3 class="text-base font-bold text-[var(--foreground)]">Xác nhận xóa</h3>
+      <p id="confirmMessage" class="text-xs leading-relaxed text-[var(--muted-foreground)]"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btnCancelDelete" type="button" class="px-3.5 py-2 rounded-xl border border-[var(--border)] text-xs font-semibold text-[var(--foreground)]">Giữ lại</button>
+        <button id="btnConfirmDelete" type="button" class="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold">Xác nhận xóa</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PLACE_IMAGES = {"halong": "./images/halong.webp", "trangan": "./images/trangan.webp", "hoian": "./images/hoian.webp", "danang": "./images/danang.webp", "phuquoc": "./images/phuquoc.webp", "cairang": "./images/cairang.webp"};
+
+    const CATALOG = [
+      {
+        id: "1",
+        name: "Vịnh Hạ Long",
+        region: "Miền Bắc",
+        address: "TP. Hạ Long, Quảng Ninh",
+        baseRating: 4.9,
+        bestSeason: "Tháng 4 – Tháng 10",
+        imageKey: "halong",
+        description: "Di sản thiên nhiên thế giới được UNESCO công nhận với gần 2.000 hòn đảo đá vôi kỳ vĩ nhô lên giữa làn nước ngọc bích.",
+        services: [
+          { name: "Vé du thuyền tham quan vịnh (6 tiếng)", unitPriceVnd: 650000, unitLabel: "khách" },
+          { name: "Trải nghiệm chèo Kayak Hang Luồn", unitPriceVnd: 150000, unitLabel: "thuyền" },
+          { name: "Phòng khách sạn 4 sao view vịnh", unitPriceVnd: 1350000, unitLabel: "đêm" },
+          { name: "Tour du thuyền nghỉ đêm 2N1Đ trọn gói", unitPriceVnd: 2650000, unitLabel: "khách" }
+        ],
+        itinerary: [
+          "Sáng: Đến cảng quốc tế Tuần Châu, làm thủ tục lên du thuyền ngắm toàn cảnh Vịnh Hạ Long.",
+          "Trưa: Thưởng thức hải sản tươi sống trên tàu, check-in biểu tượng Hòn Trống Mái (Gà Chọi).",
+          "Chiều: Chèo thuyền Kayak xuyên Hang Luồn và khám phá nhũ đá huyền ảo tại Động Thiên Cung.",
+          "Tối: Trở về bờ, dạo phố cổ Bãi Cháy, ngắm cầu Bãi Cháy lên đèn và thưởng thức chả mực giã tay."
+        ],
+        tips: [
+          "Thời điểm đẹp nhất là từ tháng 4 đến tháng 10 với nắng đẹp và biển êm.",
+          "Chuẩn bị kem chống nắng, kính râm, mũ rộng vành và túi chống nước cho điện thoại.",
+          "Nên đặt vé du thuyền trước ít nhất 3 - 5 ngày nếu khởi hành dịp cuối tuần."
+        ]
+      },
+      {
+        id: "2",
+        name: "Tràng An - Ninh Bình",
+        region: "Miền Bắc",
+        address: "Hoa Lư, Ninh Bình",
+        baseRating: 4.8,
+        bestSeason: "Tháng 1 – Tháng 6",
+        imageKey: "trangan",
+        description: "Quần thể di sản thế giới kép văn hóa và thiên nhiên duy nhất tại Đông Nam Á với hệ thống hang động xuyên thủy và núi đá vôi trùng điệp.",
+        services: [
+          { name: "Vé thuyền đò Tràng An (Tuyến 1/2/3)", unitPriceVnd: 250000, unitLabel: "khách" },
+          { name: "Vé tham quan & săn mây Đỉnh Hang Múa", unitPriceVnd: 100000, unitLabel: "khách" },
+          { name: "Thuê xe máy khám phá Cố đô cả ngày", unitPriceVnd: 150000, unitLabel: "xe" },
+          { name: "Homestay sinh thái ven đầm sen", unitPriceVnd: 780000, unitLabel: "đêm" }
+        ],
+        itinerary: [
+          "Sáng: Xuống bến thuyền Tràng An, chọn tuyến số 2 hoặc tuyến số 3 xuyên qua các hang nước dài nhất.",
+          "Trưa: Thưởng thức đặc sản thịt dê núi tương bần và cơm cháy sốt dê Ninh Bình.",
+          "Chiều: Chinh phục 486 bậc đá núi Ngọa Long (Hang Múa) ngắm trọn dòng sông Ngô Đồng từ trên cao.",
+          "Tối: Tản bộ tại Phố cổ Hoa Lư, ngắm tháp Tứ Ân lung linh soi bóng mặt hồ Kỳ Lân."
+        ],
+        tips: [
+          "Hành trình ngồi đò kéo dài 2.5 – 3 giờ, nên mang theo nón lá hoặc ô che nắng nhẹ.",
+          "Chọn trang phục lịch sự, kín đáo khi ghé thăm các đền đài tâm linh trên tuyến thuyền.",
+          "Mang giày thể thao đế bám tốt khi leo các bậc đá tự nhiên tại Hang Múa."
+        ]
+      },
+      {
+        id: "3",
+        name: "Phố cổ Hội An",
+        region: "Miền Trung",
+        address: "TP. Hội An, Quảng Nam",
+        baseRating: 4.9,
+        bestSeason: "Tháng 2 – Tháng 7",
+        imageKey: "hoian",
+        description: "Thương cảng cổ kính bên dòng sông Hoài với những dãy nhà tường vàng mái ngói rêu phong và hàng ngàn chiếc đèn lồng rực rỡ về đêm.",
+        services: [
+          { name: "Đi thuyền sông Hoài & thả đèn hoa đăng", unitPriceVnd: 170000, unitLabel: "thuyền" },
+          { name: "Vé xem thực cảnh Show Ký Ức Hội An", unitPriceVnd: 600000, unitLabel: "khách" },
+          { name: "Workshop tự tay làm đèn lồng truyền thống", unitPriceVnd: 250000, unitLabel: "khách" },
+          { name: "Thuê xe đạp dạo phố cổ & làng rau Trà Quế", unitPriceVnd: 60000, unitLabel: "ngày" }
+        ],
+        itinerary: [
+          "Sáng: Thưởng thức tô Cao lầu nóng hổi, bách bộ qua Chùa Cầu và nhà cổ Tấn Ký hơn 200 năm tuổi.",
+          "Trưa: Thưởng thức bánh mì Phượng, cơm gà Bà Buội và nước Mót thảo mộc thanh mát.",
+          "Chiều: Đạp xe ra biển An Bàng hoặc nhâm nhi cà phê tầng thượng ngắm toàn cảnh mái ngói cổ.",
+          "Tối: Ngồi ghe gỗ thả đèn hoa đăng trên sông Hoài, nghe bài chòi dân gian."
+        ],
+        tips: [
+          "Mùa khô từ tháng 2 đến tháng 7 thời tiết nắng dịu, rất lý tưởng để chụp ảnh ngoài trời.",
+          "Đêm 14 âm lịch hàng tháng phố cổ tắt đèn điện, chỉ thắp nến và đèn lồng vô cùng huyền ảo.",
+          "Khung giờ 6h00 – 8h00 sáng là lúc phố cổ yên bình và vắng du khách nhất."
+        ]
+      },
+      {
+        id: "4",
+        name: "Đà Nẵng & Cầu Vàng",
+        region: "Miền Trung",
+        address: "Hòa Vang & Sơn Trà, Đà Nẵng",
+        baseRating: 4.8,
+        bestSeason: "Tháng 3 – Tháng 8",
+        imageKey: "danang",
+        description: "Thành phố biển năng động và đáng sống bậc nhất Việt Nam, kết nối bãi biển Mỹ Khê quyến rũ với đỉnh Bà Nà Hills và Cầu Vàng độc đáo.",
+        services: [
+          { name: "Vé cáp treo khứ hồi Sun World Bà Nà Hills", unitPriceVnd: 900000, unitLabel: "khách" },
+          { name: "Combo Cáp treo + Buffet trưa Làng Pháp", unitPriceVnd: 1250000, unitLabel: "khách" },
+          { name: "Khách sạn view trực diện biển Mỹ Khê", unitPriceVnd: 1100000, unitLabel: "đêm" },
+          { name: "Thuê ô tô du lịch tự lái 4 chỗ theo ngày", unitPriceVnd: 850000, unitLabel: "ngày" }
+        ],
+        itinerary: [
+          "Sáng: Khởi hành đi tuyến cáp treo đạt kỷ lục thế giới lên Bà Nà Hills, check-in Cầu Vàng giữa biển mây.",
+          "Trưa: Thưởng thức đại tiệc buffet Á - Âu tại khu Làng Pháp cổ kính và vui chơi Fantasy Park.",
+          "Chiều: Về lại trung tâm tắm biển Mỹ Khê và dạo cung đường bán đảo Sơn Trà - Chùa Linh Ứng.",
+          "Tối: Xem Cầu Rồng phun lửa & phun nước lúc 21h00 cuối tuần và khám phá chợ đêm Sơn Trà."
+        ],
+        tips: [
+          "Nên đi chuyến cáp treo đầu tiên lúc 7h30 – 8h00 sáng để chụp Cầu Vàng thông thoáng nhất.",
+          "Mang theo áo khoác mỏng vì nhiệt độ trên đỉnh Bà Nà thường thấp hơn dưới phố 6 – 8°C.",
+          "Khi ăn hải sản nên chọn các nhà hàng niêm yết giá rõ ràng dọc đường Võ Nguyên Giáp."
+        ]
+      },
+      {
+        id: "5",
+        name: "Đảo Ngọc Phú Quốc",
+        region: "Miền Nam",
+        address: "TP. Phú Quốc, Kiên Giang",
+        baseRating: 4.9,
+        bestSeason: "Tháng 11 – Tháng 4",
+        imageKey: "phuquoc",
+        description: "Thiên đường biển đảo nhiệt đới phương Nam với bãi cát trắng mịn như kem, rạn san hô rực rỡ và hoàng hôn đẹp bậc nhất Việt Nam.",
+        services: [
+          { name: "Tour cano 4 đảo Nam Phú Quốc & lặn san hô", unitPriceVnd: 750000, unitLabel: "khách" },
+          { name: "Vé cáp treo vượt biển Hòn Thơm 3 dây", unitPriceVnd: 650000, unitLabel: "khách" },
+          { name: "Combo VinWonders & Vinpearl Safari", unitPriceVnd: 1350000, unitLabel: "khách" },
+          { name: "Resort nghỉ dưỡng sát biển Bãi Trường", unitPriceVnd: 1850000, unitLabel: "đêm" }
+        ],
+        itinerary: [
+          "Sáng: Lên cano cao tốc khám phá quần đảo An Thới (Hòn Mây Rút, Hòn Móng Tay, Hòn Gầm Ghì).",
+          "Trưa: Dùng bữa hải sản tươi rói trên đảo và nghỉ ngơi dưới hàng dừa xanh mát.",
+          "Chiều: Lặn ngắm san hô tự nhiên và trải nghiệm tuyến cáp treo vượt biển Hòn Thơm dài gần 8 km.",
+          "Tối: Ngắm hoàng hôn tại Thị trấn Hoàng Hôn (Sunset Town) và thưởng thức ẩm thực chợ đêm Dương Đông."
+        ],
+        tips: [
+          "Mùa khô từ tháng 11 đến tháng 4 năm sau biển lặng, nước trong vắt nhìn thấu đáy.",
+          "Nhất định phải thử Bún quậy Kiến Xây, gỏi cá trích cuốn bánh tráng và nhum biển nướng mỡ hành.",
+          "Mua nước mắm cốt và hồ tiêu Phú Quốc tại nhà thùng truyền thống có hỗ trợ đóng gói ký gửi."
+        ]
+      },
+      {
+        id: "6",
+        name: "Chợ nổi Cái Răng",
+        region: "Miền Nam",
+        address: "Quận Cái Răng, TP. Cần Thơ",
+        baseRating: 4.7,
+        bestSeason: "Quanh năm (Đẹp nhất Tháng 5 – Tháng 8)",
+        imageKey: "cairang",
+        description: "Di sản văn hóa phi vật thể quốc gia tái hiện nhịp sống giao thương sông nước hào sảng của miền Tây Nam Bộ ngay từ lúc bình minh.",
+        services: [
+          { name: "Thuê ghe/tàu riêng tham quan chợ nổi sớm", unitPriceVnd: 450000, unitLabel: "chuyến" },
+          { name: "Tour chợ nổi + lò hủ tiếu + miệt vườn trái cây", unitPriceVnd: 390000, unitLabel: "khách" },
+          { name: "Trải nghiệm điểm tâm hủ tiếu & cà phê kho trên ghe", unitPriceVnd: 75000, unitLabel: "combo" },
+          { name: "Vé ăn tối du thuyền sông Hậu nghe đờn ca tài tử", unitPriceVnd: 420000, unitLabel: "khách" }
+        ],
+        itinerary: [
+          "05h00: Xuất phát từ bến Ninh Kiều xuôi dòng sông Cần Thơ đón bình minh trên chợ nổi Cái Răng.",
+          "06h30: Thưởng thức tô hủ tiếu nóng hổi và ly cà phê sữa đá được chế biến ngay trên ghe bồng bềnh.",
+          "09h30: Ghé thăm lò làm hủ tiếu truyền thống và thưởng thức trái cây tươi tại vườn sinh thái Phong Điền.",
+          "19h00: Dạo cầu đi bộ Ninh Kiều và lên du thuyền sông Hậu nghe đờn ca tài tử Nam Bộ."
+        ],
+        tips: [
+          "Nên khởi hành từ 5h00 – 5h30 sáng vì chợ nổi họp nhộn nhịp nhất khi mặt trời vừa ló dạng.",
+          "Quan sát cây 'bẹo' treo trước mũi ghe để biết chủ ghe đang bán nông sản gì — nét văn hóa độc nhất miền Tây.",
+          "Chuẩn bị tiền mặt mệnh giá nhỏ và mặc áo phao đầy đủ suốt hành trình trên sông."
+        ]
+      }
+    ];
+
+    const SEED_REVIEWS = [
+      { id: "seed-1", placeId: "1", author: "Nguyễn Minh Anh", rating: 5, comment: "Du thuyền sạch đẹp, chèo Kayak ở Hang Luồn nước xanh ngọc cực kỳ ấn tượng!", date: "22/12/2026" },
+      { id: "seed-2", placeId: "2", author: "Trần Hoàng Nam", rating: 5, comment: "Tuyến đò số 3 yên tĩnh, cô lái đò nhiệt tình kể chuyện lịch sử Cố đô rất hay.", date: "23/12/2026" },
+      { id: "seed-3", placeId: "3", author: "Lê Thu Hà", rating: 5, comment: "Phố cổ buổi tối lên đèn lồng lung linh, thả hoa đăng trên sông Hoài rất đáng thử.", date: "24/12/2026" },
+      { id: "seed-4", placeId: "4", author: "Phạm Quốc Bảo", rating: 5, comment: "Đi cáp treo Bà Nà chuyến sớm chụp Cầu Vàng không bị đông, khí hậu mát lạnh dễ chịu.", date: "25/12/2026" },
+      { id: "seed-5", placeId: "5", author: "Võ Ngọc Trâm", rating: 5, comment: "Nước biển Nam đảo Phú Quốc trong vắt, lặn ngắm san hô và ngắm hoàng hôn tuyệt đẹp.", date: "26/12/2026" },
+      { id: "seed-6", placeId: "6", author: "Đặng Thanh Tùng", rating: 5, comment: "Ăn tô hủ tiếu nóng ngay trên ghe lúc 6h sáng giữa sông là trải nghiệm nhớ mãi!", date: "27/12/2026" }
+    ];
+
+    const STORAGE_KEY = "dulich3mien_v2_db";
+
+    function loadDb() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return { favorites: [], bookings: [], reviews: [...SEED_REVIEWS] };
+    }
+
+    function saveDb() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      } catch (_) {}
+    }
+
+    let db = loadDb();
+
+    let state = {
+      route: "home", // "home" | "detail" | "trips"
+      activePlaceId: null,
+      phoneFrame: true,
+      searchQuery: "",
+      selectedRegion: "Tất cả",
+      onlyFavorites: false,
+      sortOption: "RATING_DESC",
+      bookingForm: { editingId: null, customerName: "", serviceIndex: 0, quantity: 1, travelDate: "", note: "", errors: {} },
+      reviewForm: { editingId: null, author: "", rating: 5, comment: "", errors: {} },
+      pendingDelete: null
+    };
+
+    function normalizeVi(str) {
+      if (!str) return "";
+      return str.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\s+/g, " ");
+    }
+
+    function matchesViQuery(target, query) {
+      const q = normalizeVi(query);
+      if (!q) return true;
+      const t = normalizeVi(target);
+      return q.split(" ").every(tok => t.includes(tok));
+    }
+
+    function formatVnd(amount) {
+      return new Intl.NumberFormat("vi-VN").format(amount) + " ₫";
+    }
+
+    function todayIso() {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function isoToDdMmYyyy(iso) {
+      if (!iso || !iso.includes("-")) return iso;
+      const [y, m, d] = iso.split("-");
+      return `${d}/${m}/${y}`;
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function enrichPlace(p) {
+      const reviews = db.reviews.filter(r => r.placeId === p.id);
+      const bookings = db.bookings.filter(b => b.placeId === p.id);
+      const isFavorite = db.favorites.includes(p.id);
+      let displayRating = p.baseRating;
+      if (reviews.length > 0) {
+        const w0 = 2;
+        const sum = reviews.reduce((acc, r) => acc + r.rating, 0);
+        displayRating = Math.round(((p.baseRating * w0 + sum) / (w0 + reviews.length)) * 10) / 10;
+      }
+      return { ...p, reviews, bookings, isFavorite, displayRating };
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("snackbar");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 2600);
+    }
+
+    function openDeleteConfirm(type, id, label) {
+      state.pendingDelete = { type, id };
+      document.getElementById("confirmMessage").textContent =
+        type === "booking"
+          ? `Bạn có chắc chắn muốn hủy đơn đặt "${label}" không?`
+          : `Bạn có chắc chắn muốn xóa đánh giá của "${label}" không?`;
+      const modal = document.getElementById("confirmModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeDeleteConfirm() {
+      state.pendingDelete = null;
+      const modal = document.getElementById("confirmModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    document.getElementById("btnCancelDelete").onclick = closeDeleteConfirm;
+    document.getElementById("btnConfirmDelete").onclick = () => {
+      if (!state.pendingDelete) return;
+      const { type, id } = state.pendingDelete;
+      if (type === "booking") {
+        db.bookings = db.bookings.filter(b => b.id !== id);
+        if (state.bookingForm.editingId === id) resetBookingForm();
+        showToast("Đã hủy đơn đặt dịch vụ");
+      } else {
+        db.reviews = db.reviews.filter(r => r.id !== id);
+        if (state.reviewForm.editingId === id) resetReviewForm();
+        showToast("Đã xóa đánh giá");
+      }
+      saveDb();
+      closeDeleteConfirm();
+      render();
+    };
+
+    document.getElementById("btnToggleFrame").onclick = () => {
+      state.phoneFrame = !state.phoneFrame;
+      const vp = document.getElementById("viewportContainer");
+      const btn = document.getElementById("btnToggleFrame");
+      if (state.phoneFrame) {
+        vp.className = "mx-auto max-w-[430px] rounded-[28px] border-2 border-[var(--border)] bg-[var(--background)] shadow-lg overflow-hidden transition-all duration-200";
+        btn.textContent = "Khung điện thoại: BẬT";
+      } else {
+        vp.className = "mx-auto max-w-5xl rounded-2xl border border-[var(--border)] bg-[var(--background)] shadow-sm overflow-hidden transition-all duration-200";
+        btn.textContent = "Khung điện thoại: TẮT (Rộng)";
+      }
+      render();
+    };
+
+    document.getElementById("btnResetDb").onclick = () => {
+      db = { favorites: [], bookings: [], reviews: [...SEED_REVIEWS] };
+      saveDb();
+      resetBookingForm();
+      resetReviewForm();
+      showToast("Đã khôi phục dữ liệu mẫu ban đầu");
+      render();
+    };
+
+    function resetBookingForm() {
+      state.bookingForm = { editingId: null, customerName: "", serviceIndex: 0, quantity: 1, travelDate: todayIso(), note: "", errors: {} };
+    }
+
+    function resetReviewForm() {
+      state.reviewForm = { editingId: null, author: "", rating: 5, comment: "", errors: {} };
+    }
+
+    function toggleFavorite(placeId) {
+      if (db.favorites.includes(placeId)) {
+        db.favorites = db.favorites.filter(id => id !== placeId);
+      } else {
+        db.favorites.push(placeId);
+      }
+      saveDb();
+      render();
+    }
+
+    function openDetail(placeId) {
+      state.route = "detail";
+      state.activePlaceId = placeId;
+      resetBookingForm();
+      resetReviewForm();
+      render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderImage(place, heightClass) {
+      const src = PLACE_IMAGES[place.imageKey];
+      if (src) {
+        return `<img src="${src}" alt="${escapeHtml(place.name)}" class="w-full ${heightClass} object-cover" />`;
+      }
+      return `<div class="w-full ${heightClass} bg-gradient-to-br from-teal-700 to-cyan-900 flex items-center justify-center text-white text-sm font-bold">${escapeHtml(place.name)}</div>`;
+    }
+
+    function renderHeader(enrichedPlaces) {
+      const header = document.getElementById("appHeader");
+      const totalBookings = db.bookings.length;
+      if (state.route === "home") {
+        header.innerHTML = `
+          <div>
+            <h1 class="text-lg font-bold text-teal-600">Du Lịch 3 Miền</h1>
+            <p class="text-xs text-[var(--muted-foreground)]">Khám phá danh thắng, đặt dịch vụ & đánh giá thực tế</p>
+          </div>
+          <button id="navMyTrips" type="button" class="relative px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-semibold text-teal-600 flex items-center gap-1.5 hover:opacity-90">
+            <span>🎫 Chuyến đi</span>
+            ${totalBookings > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-xs font-bold">${totalBookings}</span>` : ""}
+          </button>
+        `;
+        document.getElementById("navMyTrips").onclick = () => { state.route = "trips"; render(); };
+      } else if (state.route === "detail") {
+        const place = enrichedPlaces.find(p => p.id === state.activePlaceId);
+        header.innerHTML = `
+          <button id="navBack" type="button" class="px-2.5 py-1.5 rounded-xl border border-[var(--border)] text-xs font-semibold text-[var(--foreground)] flex items-center gap-1">
+            ← Quay lại
+          </button>
+          <div class="font-bold text-sm text-[var(--foreground)] truncate">${escapeHtml(place ? place.name : "Chi tiết")}</div>
+          <button id="detailFavBtn" type="button" class="w-9 h-9 rounded-full border border-[var(--border)] flex items-center justify-center text-base">
+            ${place && place.isFavorite ? "❤️" : "🤍"}
+          </button>
+        `;
+        document.getElementById("navBack").onclick = () => { state.route = "home"; render(); };
+        if (place) document.getElementById("detailFavBtn").onclick = () => toggleFavorite(place.id);
+      } else {
+        header.innerHTML = `
+          <button id="navBackTrips" type="button" class="px-2.5 py-1.5 rounded-xl border border-[var(--border)] text-xs font-semibold text-[var(--foreground)] flex items-center gap-1">
+            ← Quay lại
+          </button>
+          <div class="font-bold text-sm text-[var(--foreground)]">Chuyến đi & Điểm đến đã lưu</div>
+          <div class="w-8"></div>
+        `;
+        document.getElementById("navBackTrips").onclick = () => { state.route = "home"; render(); };
+      }
+    }
+
+    function renderHome(enrichedPlaces) {
+      const main = document.getElementById("appMain");
+      const regions = ["Tất cả", "Miền Bắc", "Miền Trung", "Miền Nam"];
+      const favCount = enrichedPlaces.filter(p => p.isFavorite).length;
+
+      let filtered = enrichedPlaces.filter(p => {
+        const okRegion = state.selectedRegion === "Tất cả" || p.region === state.selectedRegion;
+        const okFav = !state.onlyFavorites || p.isFavorite;
+        const okQuery = matchesViQuery(`${p.name} ${p.address} ${p.region} ${p.description}`, state.searchQuery);
+        return okRegion && okFav && okQuery;
+      });
+
+      if (state.sortOption === "RATING_DESC") {
+        filtered.sort((a, b) => (b.displayRating - a.displayRating) || (b.reviews.length - a.reviews.length));
+      } else if (state.sortOption === "MOST_REVIEWED") {
+        filtered.sort((a, b) => (b.reviews.length - a.reviews.length) || (b.displayRating - a.displayRating));
+      } else {
+        filtered.sort((a, b) => normalizeVi(a.name).localeCompare(normalizeVi(b.name)));
+      }
+
+      const gridClass = state.phoneFrame ? "grid grid-cols-1 gap-4" : "grid grid-cols-1 md:grid-cols-2 gap-4";
+
+      main.innerHTML = `
+        <!-- Search Input -->
+        <div class="relative">
+          <input id="searchInput" type="text" value="${escapeHtml(state.searchQuery)}"
+            placeholder="Tìm địa điểm, tỉnh thành (hỗ trợ không dấu: ha long, cau vang)…"
+            class="w-full pl-9 pr-9 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--foreground)] focus:outline-none focus:border-teal-600" />
+          <span class="absolute left-3 top-2.5 text-xs">🔍</span>
+          ${state.searchQuery ? `<button id="clearSearchBtn" type="button" class="absolute right-2.5 top-2 px-1.5 py-0.5 text-xs text-[var(--muted-foreground)]">✕</button>` : ""}
+        </div>
+
+        <!-- Filter Chips -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-1 whitespace-nowrap">
+          ${regions.map(r => `
+            <button data-region="${r}" type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${state.selectedRegion === r ? "bg-teal-700 text-white border-teal-700" : "bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]"}">
+              ${r}
+            </button>
+          `).join("")}
+          <button id="toggleFavFilter" type="button"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${state.onlyFavorites ? "bg-blue-700 text-white border-blue-700" : "bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]"}">
+            ${state.onlyFavorites ? "❤️" : "🤍"} Đã lưu (${favCount})
+          </button>
+        </div>
+
+        <!-- Count & Sort -->
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="text-[var(--muted-foreground)]">Hiển thị ${filtered.length}/${enrichedPlaces.length} điểm đến</span>
+          <select id="sortSelect" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--foreground)]">
+            <option value="RATING_DESC" ${state.sortOption === "RATING_DESC" ? "selected" : ""}>Sắp xếp: Điểm cao nhất</option>
+            <option value="MOST_REVIEWED" ${state.sortOption === "MOST_REVIEWED" ? "selected" : ""}>Sắp xếp: Nhiều đánh giá</option>
+            <option value="NAME_ASC" ${state.sortOption === "NAME_ASC" ? "selected" : ""}>Sắp xếp: Tên A - Z</option>
+          </select>
+        </div>
+
+        <!-- Cards -->
+        ${filtered.length === 0 ? `
+          <div class="py-10 text-center space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+            <div class="text-2xl">🧭</div>
+            <div class="text-sm font-bold">Không tìm thấy địa điểm phù hợp</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Hãy thử từ khóa khác (hỗ trợ cả tiếng Việt không dấu) hoặc bỏ bộ lọc hiện tại.</div>
+          </div>
+        ` : `
+          <div class="${gridClass}">
+            ${filtered.map(p => {
+              const minPrice = Math.min(...p.services.map(s => s.unitPriceVnd));
+              return `
+                <article data-open-place="${p.id}" class="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden shadow-sm cursor-pointer hover:border-teal-600 transition">
+                  <div class="relative">
+                    ${renderImage(p, "h-40")}
+                    <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-black/65 text-white text-xs font-bold">${p.region}</span>
+                    <button data-fav-place="${p.id}" type="button" class="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/50 text-white flex items-center justify-center text-sm">
+                      ${p.isFavorite ? "❤️" : "🤍"}
+                    </button>
+                  </div>
+                  <div class="p-3.5 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <h2 class="text-base font-bold text-[var(--foreground)] truncate">${escapeHtml(p.name)}</h2>
+                      <span class="px-2 py-0.5 rounded-lg bg-teal-500/15 text-teal-600 text-xs font-bold shrink-0">
+                        ⭐ ${p.displayRating.toFixed(1)} (${p.reviews.length})
+                      </span>
+                    </div>
+                    <div class="text-xs text-[var(--muted-foreground)] truncate">📍 ${escapeHtml(p.address)} • Mùa đẹp: ${escapeHtml(p.bestSeason)}</div>
+                    <p class="text-xs text-[var(--muted-foreground)] line-clamp-2 leading-relaxed">${escapeHtml(p.description)}</p>
+                    <div class="pt-1.5 flex items-center justify-between">
+                      <span class="text-xs font-bold text-teal-600">Trải nghiệm từ ${formatVnd(minPrice)}</span>
+                      ${p.bookings.length > 0 ? `<span class="px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-600 text-xs font-semibold">Đã đặt ${p.bookings.length} đơn</span>` : ""}
+                    </div>
+                  </div>
+                </article>
+              `;
+            }).join("")}
+          </div>
+        `}
+      `;
+
+      const searchEl = document.getElementById("searchInput");
+      searchEl.oninput = (e) => {
+        const pos = e.target.selectionStart;
+        state.searchQuery = e.target.value;
+        renderHome(enrichedPlaces);
+        const nextInput = document.getElementById("searchInput");
+        nextInput.focus();
+        nextInput.setSelectionRange(pos, pos);
+      };
+      const clearBtn = document.getElementById("clearSearchBtn");
+      if (clearBtn) clearBtn.onclick = () => { state.searchQuery = ""; renderHome(enrichedPlaces); };
+
+      main.querySelectorAll("[data-region]").forEach(btn => {
+        btn.onclick = () => { state.selectedRegion = btn.dataset.region; renderHome(enrichedPlaces); };
+      });
+      document.getElementById("toggleFavFilter").onclick = () => {
+        state.onlyFavorites = !state.onlyFavorites;
+        renderHome(enrichedPlaces);
+      };
+      document.getElementById("sortSelect").onchange = (e) => {
+        state.sortOption = e.target.value;
+        renderHome(enrichedPlaces);
+      };
+      main.querySelectorAll("[data-fav-place]").forEach(btn => {
+        btn.onclick = (e) => { e.stopPropagation(); toggleFavorite(btn.dataset.favPlace); };
+      });
+      main.querySelectorAll("[data-open-place]").forEach(card => {
+        card.onclick = () => openDetail(card.dataset.openPlace);
+      });
+    }
+
+    function renderDetail(enrichedPlaces) {
+      const main = document.getElementById("appMain");
+      const place = enrichedPlaces.find(p => p.id === state.activePlaceId);
+      if (!place) { state.route = "home"; render(); return; }
+
+      const bf = state.bookingForm;
+      const rf = state.reviewForm;
+      const selectedService = place.services[bf.serviceIndex] || place.services[0];
+      const estimatedTotal = (selectedService ? selectedService.unitPriceVnd : 0) * (Number(bf.quantity) || 1);
+
+      main.innerHTML = `
+        <!-- Hero Card -->
+        <section class="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden shadow-sm">
+          ${renderImage(place, "h-48")}
+          <div class="p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-lg font-bold text-[var(--foreground)]">${escapeHtml(place.name)}</h2>
+              <span class="px-2.5 py-1 rounded-lg bg-teal-500/15 text-teal-600 text-xs font-bold">⭐ ${place.displayRating.toFixed(1)}</span>
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)]">📍 ${escapeHtml(place.address)} (${place.region})</div>
+            <div class="text-xs font-semibold text-teal-600">Thời điểm lý tưởng: ${escapeHtml(place.bestSeason)}</div>
+            <p class="text-xs leading-relaxed text-[var(--foreground)]">${escapeHtml(place.description)}</p>
+          </div>
+        </section>
+
+        <!-- Itinerary & Tips -->
+        <section class="rounded-2xl border border-teal-600/25 bg-teal-500/10 p-4 space-y-2">
+          <h3 class="text-sm font-bold text-[var(--foreground)]">🧭 Lộ trình tham quan gợi ý</h3>
+          <div class="space-y-1.5">
+            ${place.itinerary.map((step, i) => `<p class="text-xs leading-relaxed text-[var(--foreground)]">${i + 1}. ${escapeHtml(step)}</p>`).join("")}
+          </div>
+        </section>
+
+        <section class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-2">
+          <h3 class="text-sm font-bold text-[var(--foreground)]">💡 Kinh nghiệm & Bí kíp bỏ túi</h3>
+          <div class="space-y-1">
+            ${place.tips.map(tip => `<p class="text-xs leading-relaxed text-[var(--foreground)]">• ${escapeHtml(tip)}</p>`).join("")}
+          </div>
+        </section>
+
+        <!-- Booking Form -->
+        <section class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3 shadow-sm">
+          <h3 class="text-sm font-bold text-blue-600">🎫 ${bf.editingId ? "Chỉnh sửa đơn đặt dịch vụ" : "Đặt dịch vụ trải nghiệm"}</h3>
+
+          <div>
+            <label class="block text-xs font-medium mb-1">Họ và tên người đặt</label>
+            <input id="bfName" type="text" value="${escapeHtml(bf.customerName)}" placeholder="Nhập họ và tên (ít nhất 2 ký tự)…"
+              class="w-full px-3 py-2 rounded-xl border ${bf.errors.name ? "border-red-500" : "border-[var(--border)]"} bg-[var(--background)] text-xs text-[var(--foreground)]" />
+            ${bf.errors.name ? `<p class="text-xs text-red-500 mt-1">${escapeHtml(bf.errors.name)}</p>` : ""}
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-xs font-semibold">Chọn gói dịch vụ:</div>
+            ${place.services.map((s, idx) => `
+              <label data-srv-idx="${idx}" class="flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition ${bf.serviceIndex === idx ? "border-blue-600 bg-blue-500/10" : "border-[var(--border)] bg-[var(--background)]"}">
+                <input type="radio" name="srv" ${bf.serviceIndex === idx ? "checked" : ""} class="accent-blue-600" />
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-semibold text-[var(--foreground)]">${escapeHtml(s.name)}</div>
+                  <div class="text-xs text-blue-600 font-medium">${formatVnd(s.unitPriceVnd)} / ${escapeHtml(s.unitLabel)}</div>
+                </div>
+              </label>
+            `).join("")}
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium mb-1">Số lượng (1–50)</label>
+              <div class="flex items-center gap-1.5">
+                <button id="bfDec" type="button" class="w-8 h-8 rounded-lg border border-[var(--border)] bg-[var(--background)] text-sm font-bold">−</button>
+                <input id="bfQty" type="number" min="1" max="50" value="${bf.quantity}"
+                  class="w-full text-center py-1.5 rounded-lg border ${bf.errors.qty ? "border-red-500" : "border-[var(--border)]"} bg-[var(--background)] text-xs font-bold" />
+                <button id="bfInc" type="button" class="w-8 h-8 rounded-lg border border-[var(--border)] bg-[var(--background)] text-sm font-bold">+</button>
+              </div>
+              ${bf.errors.qty ? `<p class="text-xs text-red-500 mt-1">${escapeHtml(bf.errors.qty)}</p>` : ""}
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium mb-1">Ngày khởi hành</label>
+              <input id="bfDate" type="date" min="${todayIso()}" value="${escapeHtml(bf.travelDate || todayIso())}"
+                class="w-full px-2.5 py-1.5 rounded-lg border ${bf.errors.date ? "border-red-500" : "border-[var(--border)]"} bg-[var(--background)] text-xs" />
+              ${bf.errors.date ? `<p class="text-xs text-red-500 mt-1">${escapeHtml(bf.errors.date)}</p>` : ""}
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium mb-1">Ghi chú yêu cầu thêm (tùy chọn)</label>
+            <input id="bfNote" type="text" value="${escapeHtml(bf.note)}" placeholder="VD: Khởi hành buổi sáng, có trẻ nhỏ…"
+              class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs" />
+          </div>
+
+          <div class="pt-2 border-t border-[var(--card-border)] flex items-center justify-between text-xs">
+            <span class="text-[var(--muted-foreground)]">Tạm tính (${bf.quantity} ${escapeHtml(selectedService.unitLabel)}):</span>
+            <span class="text-sm font-bold text-blue-600">${formatVnd(estimatedTotal)}</span>
+          </div>
+
+          <div class="flex gap-2">
+            <button id="bfSubmit" type="button" class="flex-1 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition">
+              ${bf.editingId ? "Lưu cập nhật" : "Xác nhận đặt ngay"}
+            </button>
+            ${bf.editingId ? `<button id="bfCancel" type="button" class="px-4 py-2.5 rounded-xl border border-[var(--border)] text-xs font-semibold">Hủy sửa</button>` : ""}
+          </div>
+        </section>
+
+        <!-- Bookings List -->
+        ${place.bookings.length > 0 ? `
+          <section class="space-y-2">
+            <h3 class="text-sm font-bold">Đơn dịch vụ đã đặt tại đây (${place.bookings.length})</h3>
+            ${place.bookings.map(b => `
+              <div class="rounded-xl border border-blue-500/30 bg-blue-500/10 p-3 space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-[var(--foreground)]">👤 ${escapeHtml(b.customerName)}</span>
+                  <div class="flex items-center gap-2">
+                    <button data-edit-booking="${b.id}" type="button" class="text-xs font-semibold text-blue-600">✏️ Sửa</button>
+                    <button data-del-booking="${b.id}" type="button" class="text-xs font-semibold text-red-500">🗑️ Hủy</button>
+                  </div>
+                </div>
+                <div class="text-xs font-semibold">${escapeHtml(b.serviceName)}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">Ngày đi: ${escapeHtml(b.travelDateDisplay)} • SL: ${b.quantity} • Tổng: <strong class="text-blue-600">${formatVnd(b.unitPriceVnd * b.quantity)}</strong></div>
+                ${b.note ? `<div class="text-xs text-[var(--muted-foreground)]">Ghi chú: ${escapeHtml(b.note)}</div>` : ""}
+              </div>
+            `).join("")}
+          </section>
+        ` : ""}
+
+        <!-- Review Form -->
+        <section class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3 shadow-sm">
+          <h3 class="text-sm font-bold text-teal-600">${rf.editingId ? "Chỉnh sửa đánh giá của bạn" : "Viết đánh giá trải nghiệm"}</h3>
+
+          <div class="flex items-center justify-center gap-2 py-1">
+            ${[1, 2, 3, 4, 5].map(star => `
+              <button data-star="${star}" type="button" class="w-9 h-9 rounded-full border border-[var(--border)] flex items-center justify-center text-lg ${star <= rf.rating ? "bg-amber-400/20" : "opacity-40"}">
+                ⭐
+              </button>
+            `).join("")}
+          </div>
+
+          <div>
+            <input id="rfAuthor" type="text" value="${escapeHtml(rf.author)}" placeholder="Tên hiển thị của bạn…"
+              class="w-full px-3 py-2 rounded-xl border ${rf.errors.author ? "border-red-500" : "border-[var(--border)]"} bg-[var(--background)] text-xs" />
+            ${rf.errors.author ? `<p class="text-xs text-red-500 mt-1">${escapeHtml(rf.errors.author)}</p>` : ""}
+          </div>
+
+          <div>
+            <textarea id="rfComment" rows="2" placeholder="Chia sẻ cảm nhận thực tế (tối thiểu 6 ký tự)…"
+              class="w-full px-3 py-2 rounded-xl border ${rf.errors.comment ? "border-red-500" : "border-[var(--border)]"} bg-[var(--background)] text-xs">${escapeHtml(rf.comment)}</textarea>
+            ${rf.errors.comment ? `<p class="text-xs text-red-500 mt-1">${escapeHtml(rf.errors.comment)}</p>` : ""}
+          </div>
+
+          <div class="flex gap-2">
+            <button id="rfSubmit" type="button" class="flex-1 py-2.5 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800 transition">
+              ${rf.editingId ? "Lưu đánh giá" : "Gửi đánh giá"}
+            </button>
+            ${rf.editingId ? `<button id="rfCancel" type="button" class="px-4 py-2.5 rounded-xl border border-[var(--border)] text-xs font-semibold">Hủy</button>` : ""}
+          </div>
+        </section>
+
+        <!-- Reviews List -->
+        <section class="space-y-2 pb-3">
+          <h3 class="text-sm font-bold">Đánh giá từ du khách (${place.reviews.length})</h3>
+          ${place.reviews.map(r => `
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold">${escapeHtml(r.author)}</div>
+                  <div class="text-xs text-[var(--muted-foreground)]">${escapeHtml(r.date)}</div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-teal-500/15 text-teal-600 text-xs font-bold">⭐ ${r.rating}/5</span>
+                  <button data-edit-review="${r.id}" type="button" class="text-xs font-semibold text-teal-600">✏️</button>
+                  <button data-del-review="${r.id}" type="button" class="text-xs font-semibold text-red-500">🗑️</button>
+                </div>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${escapeHtml(r.comment)}</p>
+            </div>
+          `).join("")}
+        </section>
+      `;
+
+      // Wire booking form inputs
+      document.getElementById("bfName").oninput = e => { bf.customerName = e.target.value; bf.errors.name = null; };
+      document.getElementById("bfNote").oninput = e => { bf.note = e.target.value; };
+      document.getElementById("bfDate").onchange = e => { bf.travelDate = e.target.value; bf.errors.date = null; };
+      document.getElementById("bfQty").oninput = e => { bf.quantity = parseInt(e.target.value, 10) || 1; renderDetail(enrichedPlaces); };
+      document.getElementById("bfDec").onclick = () => { bf.quantity = Math.max(1, (Number(bf.quantity) || 1) - 1); renderDetail(enrichedPlaces); };
+      document.getElementById("bfInc").onclick = () => { bf.quantity = Math.min(50, (Number(bf.quantity) || 1) + 1); renderDetail(enrichedPlaces); };
+
+      main.querySelectorAll("[data-srv-idx]").forEach(el => {
+        el.onclick = () => { bf.serviceIndex = Number(el.dataset.srvIdx); renderDetail(enrichedPlaces); };
+      });
+
+      const bfCancel = document.getElementById("bfCancel");
+      if (bfCancel) bfCancel.onclick = () => { resetBookingForm(); renderDetail(enrichedPlaces); };
+
+      document.getElementById("bfSubmit").onclick = () => {
+        bf.customerName = document.getElementById("bfName").value;
+        bf.note = document.getElementById("bfNote").value;
+        bf.travelDate = document.getElementById("bfDate").value;
+        const errors = {};
+        if (!bf.customerName || bf.customerName.trim().length < 2) errors.name = "Họ và tên phải có ít nhất 2 ký tự";
+        if (!bf.quantity || bf.quantity < 1 || bf.quantity > 50) errors.qty = "Số lượng phải từ 1 đến 50";
+        if (!bf.travelDate || bf.travelDate < todayIso()) errors.date = "Ngày khởi hành không được ở quá khứ";
+        bf.errors = errors;
+        if (Object.keys(errors).length > 0) { renderDetail(enrichedPlaces); return; }
+
+        const srv = place.services[bf.serviceIndex] || place.services[0];
+        const record = {
+          id: bf.editingId || ("bk-" + Date.now()),
+          placeId: place.id,
+          placeName: place.name,
+          customerName: bf.customerName.trim(),
+          serviceName: srv.name,
+          unitPriceVnd: srv.unitPriceVnd,
+          quantity: Number(bf.quantity),
+          travelDateIso: bf.travelDate,
+          travelDateDisplay: isoToDdMmYyyy(bf.travelDate),
+          note: bf.note.trim()
+        };
+        if (bf.editingId) {
+          db.bookings = db.bookings.map(b => b.id === bf.editingId ? record : b);
+          showToast("Đã cập nhật đơn đặt dịch vụ!");
+        } else {
+          db.bookings.unshift(record);
+          showToast("Đã xác nhận đặt dịch vụ thành công!");
+        }
+        saveDb();
+        resetBookingForm();
+        render();
+      };
+
+      main.querySelectorAll("[data-edit-booking]").forEach(btn => {
+        btn.onclick = () => {
+          const b = place.bookings.find(x => x.id === btn.dataset.editBooking);
+          if (!b) return;
+          const srvIdx = Math.max(0, place.services.findIndex(s => s.name === b.serviceName));
+          state.bookingForm = {
+            editingId: b.id,
+            customerName: b.customerName,
+            serviceIndex: srvIdx,
+            quantity: b.quantity,
+            travelDate: b.travelDateIso || todayIso(),
+            note: b.note,
+            errors: {}
+          };
+          renderDetail(enrichedPlaces);
+        };
+      });
+      main.querySelectorAll("[data-del-booking]").forEach(btn => {
+        btn.onclick = () => {
+          const b = place.bookings.find(x => x.id === btn.dataset.delBooking);
+          if (b) openDeleteConfirm("booking", b.id, b.serviceName);
+        };
+      });
+
+      // Wire review form
+      document.getElementById("rfAuthor").oninput = e => { rf.author = e.target.value; rf.errors.author = null; };
+      document.getElementById("rfComment").oninput = e => { rf.comment = e.target.value; rf.errors.comment = null; };
+      main.querySelectorAll("[data-star]").forEach(btn => {
+        btn.onclick = () => {
+          rf.author = document.getElementById("rfAuthor").value;
+          rf.comment = document.getElementById("rfComment").value;
+          rf.rating = Number(btn.dataset.star);
+          renderDetail(enrichedPlaces);
+        };
+      });
+
+      const rfCancel = document.getElementById("rfCancel");
+      if (rfCancel) rfCancel.onclick = () => { resetReviewForm(); renderDetail(enrichedPlaces); };
+
+      document.getElementById("rfSubmit").onclick = () => {
+        rf.author = document.getElementById("rfAuthor").value;
+        rf.comment = document.getElementById("rfComment").value;
+        const errors = {};
+        if (!rf.author || rf.author.trim().length < 2) errors.author = "Tên hiển thị phải có ít nhất 2 ký tự";
+        if (!rf.comment || rf.comment.trim().length < 6) errors.comment = "Nội dung đánh giá cần ít nhất 6 ký tự";
+        rf.errors = errors;
+        if (Object.keys(errors).length > 0) { renderDetail(enrichedPlaces); return; }
+
+        const rec = {
+          id: rf.editingId || ("rv-" + Date.now()),
+          placeId: place.id,
+          author: rf.author.trim(),
+          rating: rf.rating,
+          comment: rf.comment.trim(),
+          date: isoToDdMmYyyy(todayIso())
+        };
+        if (rf.editingId) {
+          db.reviews = db.reviews.map(r => r.id === rf.editingId ? rec : r);
+          showToast("Đã cập nhật đánh giá của bạn!");
+        } else {
+          db.reviews.unshift(rec);
+          showToast("Cảm ơn bạn đã gửi đánh giá trải nghiệm!");
+        }
+        saveDb();
+        resetReviewForm();
+        render();
+      };
+
+      main.querySelectorAll("[data-edit-review]").forEach(btn => {
+        btn.onclick = () => {
+          const r = place.reviews.find(x => x.id === btn.dataset.editReview);
+          if (!r) return;
+          state.reviewForm = { editingId: r.id, author: r.author, rating: r.rating, comment: r.comment, errors: {} };
+          renderDetail(enrichedPlaces);
+        };
+      });
+      main.querySelectorAll("[data-del-review]").forEach(btn => {
+        btn.onclick = () => {
+          const r = place.reviews.find(x => x.id === btn.dataset.delReview);
+          if (r) openDeleteConfirm("review", r.id, r.author);
+        };
+      });
+    }
+
+    function renderTrips(enrichedPlaces) {
+      const main = document.getElementById("appMain");
+      const favPlaces = enrichedPlaces.filter(p => p.isFavorite);
+      const totalSpend = db.bookings.reduce((acc, b) => acc + b.unitPriceVnd * b.quantity, 0);
+
+      main.innerHTML = `
+        <section class="rounded-2xl border border-teal-600/30 bg-teal-500/10 p-4 space-y-1.5">
+          <h2 class="text-sm font-bold text-[var(--foreground)]">Tổng quan hành trình của bạn</h2>
+          <p class="text-xs">• Tổng số đơn đã đặt: <strong>${db.bookings.length} dịch vụ</strong></p>
+          <p class="text-xs">• Điểm đến yêu thích đã lưu: <strong>${favPlaces.length} địa điểm</strong></p>
+          <p class="text-xs font-bold text-teal-600">• Tổng chi phí dự kiến: ${formatVnd(totalSpend)}</p>
+        </section>
+
+        <section class="space-y-2">
+          <h3 class="text-sm font-bold">Lịch sử đặt dịch vụ (${db.bookings.length})</h3>
+          ${db.bookings.length === 0 ? `
+            <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 text-center space-y-1">
+              <div class="text-2xl">🎫</div>
+              <div class="text-xs font-bold">Chưa có đơn đặt dịch vụ nào</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Chọn một điểm đến bất kỳ tại trang Khám phá để đặt vé tham quan, tour hoặc lưu trú.</div>
+            </div>
+          ` : db.bookings.map(b => `
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 flex items-center justify-between gap-2">
+              <div data-jump-place="${b.placeId}" class="min-w-0 flex-1 cursor-pointer">
+                <div class="text-xs font-bold text-teal-600">${escapeHtml(b.placeName)}</div>
+                <div class="text-xs font-semibold truncate">${escapeHtml(b.serviceName)}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">Khách: ${escapeHtml(b.customerName)} • Ngày: ${escapeHtml(b.travelDateDisplay)} (SL: ${b.quantity})</div>
+                <div class="text-xs font-bold text-blue-600">${formatVnd(b.unitPriceVnd * b.quantity)}</div>
+              </div>
+              <button data-cancel-trip="${b.id}" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-red-500 border border-red-500/30">Hủy</button>
+            </div>
+          `).join("")}
+        </section>
+
+        ${favPlaces.length > 0 ? `
+          <section class="space-y-2">
+            <h3 class="text-sm font-bold">Điểm đến yêu thích (${favPlaces.length})</h3>
+            ${favPlaces.map(p => `
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 flex items-center justify-between gap-2">
+                <div data-jump-place="${p.id}" class="min-w-0 flex-1 cursor-pointer">
+                  <div class="text-xs font-bold">${escapeHtml(p.name)}</div>
+                  <div class="text-xs text-[var(--muted-foreground)]">${escapeHtml(p.address)} • ${p.region}</div>
+                </div>
+                <button data-unfav="${p.id}" type="button" class="px-2 py-1 text-xs text-[var(--muted-foreground)]">✕</button>
+              </div>
+            `).join("")}
+          </section>
+        ` : ""}
+      `;
+
+      main.querySelectorAll("[data-jump-place]").forEach(el => {
+        el.onclick = () => openDetail(el.dataset.jumpPlace);
+      });
+      main.querySelectorAll("[data-cancel-trip]").forEach(btn => {
+        btn.onclick = () => {
+          const b = db.bookings.find(x => x.id === btn.dataset.cancelTrip);
+          if (b) openDeleteConfirm("booking", b.id, b.serviceName);
+        };
+      });
+      main.querySelectorAll("[data-unfav]").forEach(btn => {
+        btn.onclick = () => toggleFavorite(btn.dataset.unfav);
+      });
+    }
+
+    function render() {
+      const enrichedPlaces = CATALOG.map(enrichPlace);
+      renderHeader(enrichedPlaces);
+      if (state.route === "home") renderHome(enrichedPlaces);
+      else if (state.route === "detail") renderDetail(enrichedPlaces);
+      else renderTrips(enrichedPlaces);
+    }
+
+    resetBookingForm();
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Du Lịch 3 Miền</string>
+    <string name="home_subtitle">Khám phá danh thắng, đặt dịch vụ &amp; đánh giá thực tế</string>
+    <string name="search_placeholder">Tìm địa điểm, tỉnh thành (hỗ trợ không dấu)…</string>
+    <string name="clear_search_cd">Xóa từ khóa tìm kiếm</string>
+    <string name="my_trips_cd">Xem chuyến đi và địa điểm đã lưu</string>
+    <string name="sort_places_cd">Sắp xếp danh sách địa điểm</string>
+</resources>
